@@ -8,7 +8,7 @@ from openai import OpenAI
 
 # ====== AI 設定 ======
 AI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/"
-AI_API_KEY = "AIzaSyAN0wiUTAQvLOvWJrMeSiL2_u4OPMpPIic"   # <--- 你自己的
+AI_API_KEY = os.environ.get("AI_API_KEY")
 AI_MODEL = "gemini-2.5-flash-lite"
 
 client = OpenAI(
@@ -40,8 +40,8 @@ SYSTEM_PROMPT = """
 """
 
 # ====== Line Bot 設定 ======
-LINE_CHANNEL_ACCESS_TOKEN = "dHbDhiZsczG2UUBVspRZMAHhM7u6YLSWzC3DCBevLUMb2wYfi98hUxFNr2fereZ8aFkIvV+8p42uXEgMm9EItaTf2tHMjVkgqbqpTLeQVvryzhmHm5+aa0NbJaP/8ccg4W4JnjeRMk5UCUxPlejkswdB04t89/1O/w1cDnyilFU="
-LINE_CHANNEL_SECRET = "ece4c21d677e3df16dd4d08c16870c00"
+LINE_CHANNEL_ACCESS_TOKEN = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN")
+LINE_CHANNEL_SECRET = os.environ.get("LINE_CHANNEL_SECRET")
 
 line_bot_api = LineBotApi(LINE_CHANNEL_ACCESS_TOKEN)
 handler = WebhookHandler(LINE_CHANNEL_SECRET)
@@ -98,3 +98,4 @@ def handle_message(event):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8080))
     app.run(host="0.0.0.0", port=port)
+
