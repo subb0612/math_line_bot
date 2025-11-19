@@ -31,12 +31,6 @@ SYSTEM_PROMPT = """
 
 回答盡量簡短，每次不超過5句話。
 場景：你正在輔導學生做數學題，請保持友善、鼓勵。
-
-⚠️ 特殊規則：
-- 如果學生說「我不會」或「告訴我算法」，請直接給出完整解法步驟。
-- 不只給答案，要說明每一步的原因。
-- 用中文清楚描述計算過程，必要時使用符號或公式。
-- 對難題要拆解成多步驟，逐步引導學生。
 """
 
 # ====== Line Bot 設定 ======
@@ -49,12 +43,14 @@ handler = WebhookHandler(LINE_CHANNEL_SECRET)
 # ====== Flask App ======
 app = Flask(__name__)
 
+# ====== 儲存對話歷史 ======
+conversation_history = {}  # key: user_id, value: list of messages
+
 
 # ====== Webhook 路徑 ======
 @app.route("/callback", methods=["POST"])
 def callback():
-    # 接收 header
-    signature = request.headers["X-Line-Signature"]
+    signature = request.headers.get("X-Line-Signature", "")
     body = request.get_data(as_text=True)
 
     try:
@@ -63,26 +59,41 @@ def callback():
         abort(400)
     return "OK"
 
+# ====== 測試路徑 ======
+@app.route("/", methods=["GET"])
+def index():
+    return "Bot is running"
+
 
 # ====== 處理文字訊息 ======
 @handler.add(MessageEvent, message=TextMessage)
 def handle_message(event):
-
     user_input = event.message.text
+    user_id = event.source.user_id
+
+    # 初始化對話歷史
+    if user_id not in conversation_history:
+        conversation_history[user_id] = [{"role": "system", "content": SYSTEM_PROMPT}]
+
+    # 將使用者訊息加入對話歷史
+    conversation_history[user_id].append({"role": "user", "content": user_input})
 
     try:
-        # 呼叫你的 Gemini AI（相當於 interactive 版的精簡版本
         response = client.chat.completions.create(
             model=AI_MODEL,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_input}
-            ],
+            messages=conversation_history[user_id],
             temperature=0.7,
             max_tokens=300
         )
 
         ai_text = response.choices[0].message.content.strip()
+
+        # 將 AI 回覆加入對話歷史
+        conversation_history[user_id].append({"role": "assistant", "content": ai_text})
+
+        # 避免對話歷史太長，可保留最近 10 條訊息
+        if len(conversation_history[user_id]) > 20:
+            conversation_history[user_id] = [conversation_history[user_id][0]] + conversation_history[user_id][-19:]
 
     except Exception as e:
         ai_text = f"⚠️ 出錯了：{str(e)}"
@@ -98,4 +109,3 @@ def handle_message(event):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8080))
     app.run(host="0.0.0.0", port=port)
-
